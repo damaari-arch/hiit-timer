@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HIIT Timer</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#151b2b"><link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: rgba(255,255,255,0.075);
+      --panel-strong: rgba(255,255,255,0.12);
+      --text: #eef3ff;
+      --muted: #a8b3cf;
+      --line: rgba(255,255,255,0.14);
+      --accent: #7dd3fc;
+      --accent-2: #a78bfa;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #fb7185;
+      --shadow: 0 20px 60px rgba(0,0,0,0.28);
+      --radius: 22px;
+      --ring-track: rgba(255,255,255,0.12);
+      --ring-fill: #7dd3fc;
+      --input-bg: rgba(255,255,255,0.08);
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg: #f5f7fb;
+      --panel: rgba(255,255,255,0.88);
+      --panel-strong: rgba(255,255,255,0.98);
+      --text: #172033;
+      --muted: #5f6d84;
+      --line: rgba(23,32,51,0.14);
+      --accent: #0369a1;
+      --accent-2: #6d28d9;
+      --success: #047857;
+      --warning: #b45309;
+      --danger: #be123c;
+      --shadow: 0 20px 56px rgba(27,39,70,0.11);
+      --ring-track: rgba(23,32,51,0.10);
+      --ring-fill: #0369a1;
+      --input-bg: rgba(23,32,51,0.055);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 10% 14%, rgba(125,211,252,0.20), transparent 28%),
+        radial-gradient(circle at 92% 8%, rgba(167,139,250,0.18), transparent 32%),
+        linear-gradient(145deg, var(--bg), var(--bg));
+      color: var(--text);
+    }
+
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+
+    .shell {
+      width: min(1260px, calc(100vw - 20px));
+      margin: 0 auto;
+      padding: 8px 0 14px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(30px, 3.5vw, 46px);
+      line-height: 0.98;
+      letter-spacing: -0.055em;
+      white-space: nowrap;
+    }
+
+    .theme-toggle {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 8px 12px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      white-space: nowrap;
+      font-weight: 760;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(20px);
+    }
+
+    .timer-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas:
+        "interval total"
+        "plan actions";
+      gap: 10px 12px;
+      align-items: start;
+    }
+
+    .interval-card { grid-area: interval; }
+    .total-card { grid-area: total; }
+    .plan-card { grid-area: plan; }
+    .action-stack { grid-area: actions; }
+
+    .clock-card {
+      min-height: 352px;
+      padding: 12px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .timer-face {
+      position: relative;
+      width: clamp(305px, 27vw, 376px);
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      margin: 0 auto;
+    }
+
+    .timer-face svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      overflow: visible;
+    }
+
+    .ring-track {
+      fill: none;
+      stroke: var(--ring-track);
+      stroke-width: 14;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--ring-fill);
+      stroke-width: 14;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 160ms linear, stroke 160ms ease;
+      filter: drop-shadow(0 0 12px rgba(125,211,252,0.35));
+    }
+
+    .timer-core {
+      position: absolute;
+      inset: 15%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, var(--panel-strong), rgba(255,255,255,0.04));
+      border-radius: 50%;
+      padding: 16px;
+    }
+
+    .phase-label {
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-weight: 860;
+      font-size: 12px;
+      margin-bottom: 7px;
+    }
+
+    .main-clock, .total-clock {
+      font-size: clamp(66px, 7vw, 96px);
+      line-height: 0.92;
+      letter-spacing: -0.075em;
+      font-weight: 940;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sub-clock {
+      margin-top: 8px;
+      color: var(--muted);
+      font-weight: 780;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clock-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 34px;
+      width: min(160px, 100%);
+      padding: 7px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel-strong);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 850;
+      letter-spacing: 0.01em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .next-label { margin-right: 12px; }
+
+    .phase-workout { color: var(--success); }
+    .phase-break { color: var(--warning); }
+    .phase-ready { color: var(--accent); }
+    .phase-complete { color: var(--accent-2); }
+
+    .action-stack {
+      padding: 10px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-content: start;
+      align-items: start;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .btn, .mode-toggle, .icon-btn, .preset-btn {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel-strong);
+      cursor: pointer;
+      font-weight: 850;
+      transition: transform 120ms ease, border-color 150ms ease, background 150ms ease;
+    }
+
+    .btn {
+      min-height: 45px;
+      padding: 9px 12px;
+      width: 100%;
+    }
+
+    .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: white; border-color: transparent; }
+    .btn.danger, .icon-btn.danger { color: var(--danger); }
+    .btn:hover, .mode-toggle:hover, .icon-btn:hover, .preset-btn:hover { transform: translateY(-1px); border-color: rgba(125,211,252,0.55); }
+    .btn:active, .mode-toggle:active, .icon-btn:active, .preset-btn:active { transform: translateY(0); }
+    .btn:disabled, .mode-toggle:disabled, .icon-btn:disabled, .preset-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .mode-toggle {
+      min-height: 34px;
+      border-radius: 12px;
+      padding: 7px 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white;
+      border-color: transparent;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .total-card .mode-toggle { width: min(160px, 100%); }
+
+    .plan-card {
+      width: 100%;
+      padding: 10px 12px;
+    }
+
+    .plan-toolbar {
+      display: grid;
+      grid-template-columns: minmax(150px, 1fr) auto;
+      grid-template-areas:
+        "heading tools"
+        "settings settings";
+      gap: 6px 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .plan-heading { grid-area: heading; }
+
+    .plan-heading h2 {
+      margin: 0 0 2px;
+      font-size: 19px;
+      letter-spacing: -0.035em;
+    }
+
+    .plan-heading span {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.25;
+    }
+
+    .plan-tools {
+      grid-area: tools;
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+      gap: 5px;
+    }
+
+    .icon-btn {
+      width: 27px;
+      height: 27px;
+      min-height: 27px;
+      border-radius: 9px;
+      padding: 0;
+      display: inline-grid;
+      place-items: center;
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .settings-compact {
+      grid-area: settings;
+      display: grid;
+      grid-template-columns: 72px 78px minmax(180px, 1fr);
+      gap: 5px;
+      align-items: center;
+    }
+
+    .field {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(0,0,0,0.04);
+      padding: 5px 7px;
+      min-width: 0;
+    }
+
+    .field.compact {
+      min-height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+    }
+
+    .field.compact span { color: var(--muted); font-size: 12px; font-weight: 800; }
+    .field.compact input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+    label { display: block; }
+
+    input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 4px 6px;
+      color: var(--text);
+      background: var(--input-bg);
+      outline: none;
+      font-weight: 880;
+      font-variant-numeric: tabular-nums;
+      min-height: 25px;
+      text-align: center;
+    }
+
+    input:focus { border-color: var(--accent); }
+
+    .preset-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+
+    .preset-btn {
+      min-height: 29px;
+      border-radius: 11px;
+      padding: 5px 8px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .table-wrap {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      background: rgba(0,0,0,0.05);
+      width: min(460px, 100%);
+      max-height: none;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    thead {
+      background: var(--panel-strong);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.075em;
+      font-size: 11px;
+      font-weight: 880;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 3px 6px;
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr.active { background: rgba(125,211,252,0.09); }
+    tbody tr.done { opacity: 0.62; }
+
+    th:nth-child(1), td:nth-child(1) { width: 42px; text-align: center; }
+    th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) { width: 185px; }
+
+    .interval-num {
+      font-weight: 930;
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .time-input {
+      width: 74px;
+      min-height: 25px;
+      font-size: 13px;
+      margin: 0 auto;
+      display: block;
+    }
+
+    .locked-note {
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 980px) {
+      .timer-stage {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+          "interval"
+          "total"
+          "actions"
+          "plan";
+      }
+      .clock-card { min-height: 0; }
+      .action-stack { grid-template-columns: repeat(3, 1fr); }
+      .btn { min-height: 44px; }
+    }
+
+    @media (max-width: 680px) {
+      .shell { width: min(100vw - 16px, 1180px); padding-top: 9px; }
+      .topbar { align-items: flex-start; }
+      .brand { flex-direction: column; gap: 5px; align-items: flex-start; }
+      h1 { white-space: normal; }
+      .timer-face { width: min(278px, 80vw); }
+      .settings-compact { grid-template-columns: 1fr; }
+      .preset-strip { justify-content: flex-start; }
+      .table-wrap { width: 100%; }
+      th, td { padding: 6px; }
+      th:nth-child(1), td:nth-child(1) { width: 44px; }
+      .clock-card, .plan-card { padding: 12px; }
+    }
+
+
+    .header-tools{display:flex;gap:6px;align-items:center}.header-tools button{min-height:40px}.header-tools button:not(#themeToggle){min-width:40px;font-size:19px;padding:4px 10px}
+    .clock-card{min-height:0;height:100%;justify-content:flex-start}.timer-face{width:min(350px,100%);container-type:inline-size}.main-clock,.total-clock{font-size:26cqw}.main-clock.long,.total-clock.long{font-size:17cqw}.timer-core{padding:4px}.phase-label{font-size:clamp(9px,3.8cqw,13px)}.sub-clock{font-size:clamp(9px,3.5cqw,12px)}.clock-meta{flex-wrap:nowrap}.badge,.total-card .mode-toggle{width: min(160px,100%);min-height:36px;border-radius:12px}.badge{flex:1 1 0;min-width:0;padding:6px 4px;white-space:nowrap}.phase-break{color:var(--accent)}.phase-prepare{color:var(--warning)}.library-row{grid-area:settings;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.library-row label{font-size:12px;color:var(--muted);font-weight:750}.library-row select{flex:1;min-width:120px}.library-row .icon-btn{height:34px;width:34px}.plan-tools .icon-btn{width:34px;height:34px}.table-wrap{width:min(460px,100%)}th:nth-child(2),td:nth-child(2),th:nth-child(3),td:nth-child(3){width:auto}.time-input{max-width:100%}.active td.active-workout input{border:2px solid var(--success);background:color-mix(in srgb,var(--success) 19%,transparent)}.active td.active-break input{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 19%,transparent)}.done .interval-num{color:var(--muted)}.done .interval-num::after{content:' ✓';color:var(--success);font-size:10px}.ring-progress.warning-pulse{animation:alertPulse 1s ease infinite;stroke:var(--danger)!important}@keyframes alertPulse{50%{opacity:.5}}@media(prefers-reduced-motion:reduce){.ring-progress.warning-pulse{animation:none}.ring-progress{transition:none}}
+    select{background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px;font-weight:700}select option{background:var(--bg);color:var(--text)}dialog{max-width:min(450px,94vw);max-height:90dvh;overflow:auto;width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}dialog::backdrop{background:#0009}dialog label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}dialog input[type=checkbox]{accent-color:var(--accent);width:20px;height:20px}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.dialog-head h2,.dialog-head h3{margin:0 0 8px}.dialog-note{font-size:12px;color:var(--muted);line-height:1.4}dialog .btn{margin:3px 0;min-height:36px}.workout-mode .plan-card{display:none}.workout-mode .timer-stage{grid-template-areas:'interval total' 'actions actions';grid-template-columns:repeat(2,minmax(0,1fr))}.workout-mode .timer-face{width:min(100%,60vh,520px)}.workout-mode .action-stack{width:min(650px,100%);justify-self:center}.workout-mode .clock-card{justify-content:center}.workout-mode .header-tools #settingsBtn{display:none}
+    @media(max-width:980px){.timer-stage{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:'interval total' 'actions actions' 'plan plan'}.plan-card{width:min(620px,100%)}.clock-card{padding:10px 8px}.timer-face{width:min(100%,350px)}}
+    @media(max-width:600px){.shell{width:calc(100% - 12px)}.topbar{align-items:center;gap:4px}.brand{display:block}h1{font-size:27px}.header-tools{gap:4px}.header-tools button{font-size:11px;min-height:36px;padding:6px}.header-tools button:not(#themeToggle){min-width:36px;font-size:17px;padding:4px}.timer-stage{gap:7px}.clock-card{padding:8px 4px;gap:6px;border-radius:15px}.timer-face{width:100%}.clock-meta{flex-wrap:wrap;gap:4px}.badge{flex:1 1 45%;font-size:10px;min-height:29px}.badge:last-of-type{flex-basis:100%}.total-card .mode-toggle{font-size:11px;min-height:36px;width:90%}.next-label{margin-right:7px}.phase-label{letter-spacing:.04em;margin-bottom:3px}.sub-clock{margin-top:4px}.plan-card{padding:8px}.plan-tools{gap:3px}.plan-toolbar{grid-template-columns:1fr auto}.plan-heading h2{font-size:17px}.plan-tools .icon-btn{width:32px;height:32px}.library-row label{width:100%}.table-wrap{width:100%}th,td{padding:3px 4px}.time-input{font-size:16px;min-height:30px}.workout-mode .timer-face{width:100%}}
+    @media(max-height:520px) and (orientation:landscape){.workout-mode .timer-face{width:min(100%,56vh)}.workout-mode .topbar{margin-bottom:4px}.workout-mode .clock-card{padding:3px}.workout-mode .action-stack{padding:4px}.workout-mode .btn{min-height:36px}}
+
+  .library-row select{min-width:100px;max-width:100%;font-size:14px}.library-row .icon-btn{flex-shrink:0}dialog input[type=number]{width:85px;background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:16px}@media(max-width:600px){.library-row select{flex-basis:calc(100% - 180px);font-size:16px}.library-row .icon-btn{width:38px;height:40px}.action-stack .btn{min-height:46px}.time-input{min-height:38px}}
+</style>
+</head>
+<body>
+
+  <main class="shell" id="app" data-theme="dark">
+    <div class="topbar">
+      <div class="brand">
+        <h1>HIIT Timer</h1>
+      </div>
+      <div class="header-tools"><button class="theme-toggle" id="fullBtn" title="Full-screen workout mode" aria-label="Full-screen workout mode">⛶</button><button class="theme-toggle" id="settingsBtn" title="Settings" aria-label="Settings">⚙</button><button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle theme">Light mode</button></div>
+    </div>
+
+    <section class="timer-stage">
+      <article class="card clock-card interval-card">
+        <div class="timer-face">
+          <svg viewBox="0 0 220 220" role="img" aria-label="Current interval progress ring">
+            <circle class="ring-track" cx="110" cy="110" r="96"></circle>
+            <circle class="ring-progress" id="ringProgress" cx="110" cy="110" r="96"></circle>
+          </svg>
+          <div class="timer-core">
+            <div class="phase-label" id="phaseLabel">Workout Interval</div>
+            <div class="main-clock" id="mainClock">00:20</div>
+            <div class="sub-clock" id="subClock">Target 00:20</div>
+          </div>
+        </div>
+        <div class="clock-meta">
+          <div class="badge" id="phaseBadge">Ready</div>
+          <div class="badge" id="roundBadge">Interval 1 / 8</div>
+          <div class="badge"><span class="next-label">Next</span><span id="nextShort">:20</span></div>
+          <span class="sr-only" id="nextLine">Interval 1 workout</span>
+        </div>
+      </article>
+
+      <article class="card clock-card total-card">
+        <div class="timer-face">
+          <svg viewBox="0 0 220 220" role="img" aria-label="Total session progress ring">
+            <circle class="ring-track" cx="110" cy="110" r="96"></circle>
+            <circle class="ring-progress" id="totalRingProgress" cx="110" cy="110" r="96"></circle>
+          </svg>
+          <div class="timer-core">
+            <div class="phase-label">Total Clock</div>
+            <div class="total-clock" id="totalClock">03:50</div>
+            <div class="sub-clock" id="totalModeLabel">Counting down</div>
+          </div>
+        </div>
+        <button class="mode-toggle" id="totalModeToggle" type="button" aria-label="Toggle total timer display mode">Count Down</button>
+        <span class="sr-only" id="sessionLength">Session length 03:50</span>
+        <span class="sr-only" id="totalElapsedMetric">00:00</span>
+        <span class="sr-only" id="totalRemainingMetric">03:50</span>
+      </article>
+
+      <div class="card action-stack" aria-label="Timer controls">
+        <button class="btn primary" id="startPauseBtn" type="button">Start</button>
+        <button class="btn" id="skipBtn" type="button">Skip</button>
+        <button class="btn danger" id="resetBtn" type="button">Reset</button>
+      </div>
+
+      <section class="card plan-card">
+      <div class="plan-toolbar">
+        <div class="plan-heading">
+          <h2>Round Plan</h2>
+          <span id="planSummary">8 intervals · 03:50 session</span>
+        </div>
+
+        <div class="plan-tools" aria-label="Round plan controls">
+          <button class="icon-btn" id="addRoundBtn" type="button" title="Add interval" aria-label="Add interval">+</button>
+          <button class="icon-btn" id="removeRoundBtn" type="button" title="Remove last interval" aria-label="Remove last interval">−</button>
+          <button class="icon-btn" id="duplicateLastBtn" type="button" title="Duplicate last interval" aria-label="Duplicate last interval">⧉</button>
+          <button class="icon-btn danger" id="clearPlanBtn" type="button" title="Reset plan" aria-label="Reset plan">↺</button>
+        </div>
+
+        <div class="library-row"><label for="library">Workout library</label><select id="library" aria-label="Workout library"></select><button class="icon-btn" id="moveUp" title="Move selected workout up" aria-label="Move selected workout up">↑</button><button class="icon-btn" id="moveDown" title="Move selected workout down" aria-label="Move selected workout down">↓</button><button class="icon-btn" id="loadWorkout" title="Load workout" aria-label="Load workout">↵</button><button class="icon-btn" id="saveWorkout" title="Save current workout" aria-label="Save current workout">＋</button></div>
+      </div>
+
+      <div class="table-wrap" aria-label="Round plan table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Workout</th>
+              <th scope="col">Break</th>
+            </tr>
+          </thead>
+          <tbody id="roundBody"></tbody>
+        </table>
+      </div>
+      <div class="locked-note" id="lockText">Editable while stopped. Enter :20, seconds, mm:ss, or hh:mm:ss.</div>
+      </section>
+    </section>
+    <dialog id="settingsDialog"><div class="dialog-head"><h2>Workout Settings</h2><button class="icon-btn" id="closeSettings" aria-label="Close settings">×</button></div>
+      <label>Preparation countdown <select id="prep"><option value="0">Off</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option></select></label>
+      <label>Countdown beeps <select id="beepCount"><option value="0">Off</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
+      <label>Voice announcements <input id="voice" type="checkbox"></label><label>Repeat sets <input id="sets" type="number" min="1" max="20" value="1"></label><label>Recovery between sets (seconds) <input id="recovery" type="number" min="0" max="3600" value="60"></label><label>Sound <input id="soundAlerts" type="checkbox"></label><label>Vibrate (supported devices) <input id="vibrationAlerts" type="checkbox"></label>
+      <label>Keep screen awake <input id="wake" type="checkbox"></label><label>Final countdown ring pulse <input id="pulse" type="checkbox"></label>
+      <label>Include final break <input id="finalBreak" type="checkbox"></label><label>Confirm active reset <input id="confirmReset" type="checkbox"></label>
+      <div class="dialog-note" id="wakeStatus">Wake lock requires a supported browser and secure context.</div>
+      <div class="dialog-head"><h3>Workout library & settings</h3></div><button class="btn" id="exportBtn">Export backup</button><button class="btn" id="importBtn">Import backup</button><input type="file" id="importFile" accept="application/json,.json" hidden><button class="btn danger" id="deleteWorkout">Delete selected custom workout</button><p class="dialog-note">Stored on this device. Export and import a backup to transfer plans and settings to another device. Cloud synchronization is available after signing in.</p>
+    <h3>Cloud synchronization</h3><p id="cloudStatus" class="dialog-note" role="status">Local mode</p><label>Email <input id="cloudEmail" type="email" autocomplete="email" style="max-width:65%"></label><label>Password <input id="cloudPassword" type="password" autocomplete="current-password" style="max-width:65%"></label><button class="btn" id="cloudSignIn">Sign in</button> <button class="btn" id="cloudSignUp">Create account</button> <button class="btn" id="cloudSignOut">Sign out</button> <button class="btn" id="cloudSync">Sync now</button><p class="dialog-note">Use the same account on every device. Sync pauses during active workouts and conflicting changes require confirmation. Export backups before resolving conflicts.</p></dialog><p class="sr-only" id="announce" role="status"></p>
+  </main>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id), C=2*Math.PI*96, KEY='hiitTimerV12';
+const defaults={prep:10,beepCount:5,soundAlerts:true,vibrationAlerts:false,wake:true,pulse:true,finalBreak:true,confirmReset:true,theme:'dark',mode:'down',voice:false,sets:1,recovery:60};
+const planOf=(n,w,b)=>Array.from({length:n},()=>({workoutSec:w,breakSec:b}));
+const builtins=[{id:'airbike',name:'Airbike 15',plan:planOf(8,15,45),finalBreak:true},{id:'tabata',name:'Tabata · 20/10',plan:planOf(8,20,10),finalBreak:true},{id:'balanced',name:'Balanced · 30/30',plan:planOf(8,30,30),finalBreak:true},{id:'conditioning',name:'Conditioning · 45/15',plan:planOf(10,45,15),finalBreak:true},{id:'sprint',name:'Sprint intervals · 15/45',plan:planOf(10,15,45),finalBreak:true},{id:'endurance',name:'Endurance · 1:00/30',plan:planOf(10,60,30),finalBreak:true},{id:'strength',name:'Strength circuit · 40/20',plan:planOf(12,40,20),finalBreak:true},{id:'recovery',name:'Active recovery · 2:00/1:00',plan:planOf(5,120,60),finalBreak:true},{id:'boxing',name:'Boxing · 3:00/1:00',plan:planOf(6,180,60),finalBreak:true}];
+let cfg={...defaults}, plan=planOf(8,15,45), library=[], order=[], lastUsed='airbike', selected='airbike', status='idle', segments=[], idx=0, remaining=0, actual=0, duration=0, last=0, intervalId=null, lastBeep=null, audio=null, wakeLock=null,wakePending=false, immersive=false;
+const clone=x=>JSON.parse(JSON.stringify(x));
+const locked=()=>status==='running'||status==='paused';
+const bound=(v,max)=>Math.max(0,Math.min(max,Math.round(Number(v)||0)));
+const cleanPlan=p=>{if(!Array.isArray(p)||!p.length||p.length>200)throw Error('Invalid round plan');const result=p.map(r=>({workoutSec:bound(r.workoutSec,10800),breakSec:bound(r.breakSec,10800)}));if(!result.some(r=>r.workoutSec))throw Error('Enter at least one workout duration.');return result;};
+function fmt(ms,up=false){const s=Math.max(0,(up?Math.floor:Math.ceil)(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return (h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(r).padStart(2,'0');}
+function entry(sec){return sec<60?':'+String(sec).padStart(2,'0'):fmt(sec*1000).replace(/^0(?=\d:)/,'');}
+function parse(v){v=v.trim();if(/^\d+$/.test(v))return bound(v,10800);if(/^:\d{1,2}$/.test(v))return bound(v.slice(1),59);if(/^\d+:\d{1,2}(:\d{1,2})?$/.test(v)){const a=v.split(':').map(Number);if(a.slice(1).some(x=>x>=60))throw Error('Seconds and minutes after a colon must be below 60.');return bound(a.reduce((x,y)=>60*x+y,0),10800);}throw Error('Use seconds, :20, 1:00 or 1:00:00.');}
+function sanitizeSettings(x){let c={...defaults};if(x&&typeof x==='object'){for(const k of ['soundAlerts','vibrationAlerts','wake','pulse','finalBreak','confirmReset'])if(typeof x[k]==='boolean')c[k]=x[k];if([0,5,10,15].includes(Number(x.prep)))c.prep=Number(x.prep);if([0,3,5,10].includes(Number(x.beepCount)))c.beepCount=Number(x.beepCount);c.voice=x.voice===true;c.sets=Math.max(1,bound(x.sets||1,20));c.recovery=bound(x.recovery??60,3600);if(x.theme==='light')c.theme='light';if(x.mode==='up'||x.totalClockMode==='up')c.mode='up';}return c;}
+function snapshot(){return {version:12,cfg,plan,library,selected,order,lastUsed};}
+function restore(x){const p=cleanPlan(x.plan);const c=sanitizeSettings(x.cfg||x);const l=Array.isArray(x.library)?x.library.slice(0,200).map((v,i)=>({id:'custom-'+i+'-'+String(v.id||'').slice(0,80),name:String(v.name||'Workout').slice(0,100),plan:cleanPlan(v.plan),finalBreak:v.finalBreak!==false,sets:Math.max(1,bound(v.sets||1,20)),recovery:bound(v.recovery??60,3600)})):[]; // retain stable custom IDs when unique and valid
+ if(Array.isArray(x.library))l.forEach((v,i)=>{const id=String(x.library[i].id||'');if(/^custom-[\w-]+$/.test(id)&&!l.some((w,j)=>j!==i&&w.id===id))v.id=id;});
+ cfg=c;plan=p;library=l;selected=[...builtins,...l].some(v=>v.id===x.selected)?x.selected:'airbike';lastUsed=[...builtins,...l].some(v=>v.id===x.lastUsed)?x.lastUsed:selected;order=Array.isArray(x.order)?x.order.filter(v=>typeof v==='string'):[];selected=lastUsed;}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(snapshot()));}catch{}if(typeof queueCloud==='function')queueCloud();}
+try{const raw=localStorage.getItem(KEY)||localStorage.getItem('hiitTimerV11')||localStorage.getItem('hiitTimerV10')||localStorage.getItem('hiitTimerV9');if(raw)restore(JSON.parse(raw));}catch{}
+function ordered(){const all=[...builtins,...library];const ids=[...new Set([...order,...all.map(w=>w.id)])];return ids.map(id=>all.find(w=>w.id===id)).filter(Boolean);}function move(dir){if(locked())return;const ids=ordered().map(w=>w.id),i=ids.indexOf(selected),j=i+dir;if(i<0||j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];order=ids;list();persist();}function list(){const el=$('library');el.replaceChildren();for(const v of ordered()){const opt=document.createElement('option');opt.value=v.id;opt.textContent=v.name;el.append(opt);}el.value=selected;const i=ordered().findIndex(w=>w.id===selected);$('moveUp').disabled=locked()||i<=0;$('moveDown').disabled=locked()||i>=ordered().length-1;}
+function settingsUI(){document.documentElement.dataset.theme=cfg.theme;$('app').dataset.theme=cfg.theme;$('themeToggle').textContent=cfg.theme==='dark'?'Light mode':'Dark mode';for(const k of ['prep','beepCount','sets','recovery'])$(k).value=cfg[k];for(const k of ['soundAlerts','vibrationAlerts','wake','pulse','finalBreak','confirmReset','voice'])$(k).checked=cfg[k];list();}
+function build(){const base=plan.flatMap((r,i)=>[{type:'workout',round:i+1,sec:r.workoutSec},{type:'break',round:i+1,sec:i===plan.length-1&&!cfg.finalBreak?0:r.breakSec}]).filter(s=>s.sec>0);return Array.from({length:cfg.sets},(_,i)=>[...base.map(s=>({...s,set:i+1})),...(i<cfg.sets-1&&cfg.recovery>0?[{type:'break',round:0,set:i+1,sec:cfg.recovery,recovery:true}]:[])]).flat();}
+function current(){return segments[idx]||null;}
+function left(){return (current()?.type==='prepare'?0:remaining)+segments.slice(idx+1).filter(s=>s.type!=='prepare').reduce((t,s)=>t+s.sec*1000,0);}
+function reset(){clearInterval(intervalId);intervalId=null;status='idle';segments=build();idx=0;remaining=(current()?.sec||0)*1000;duration=segments.reduce((t,s)=>t+s.sec*1000,0);actual=0;lastBeep=null;releaseWake();render(true);}
+function changePlan(){reset();persist();}
+function drawTable(){const s=current(),active=locked()&&s?.round;const lastRound=s?.recovery?plan.length+1:active||0;const tbody=$('roundBody');tbody.innerHTML=plan.map((r,i)=>{const n=i+1,done=status==='complete'||(locked()&&lastRound>n),a=active===n;return `<tr class="${a?'active':''} ${done?'done':''}"><td><span class="interval-num">${n}</span></td>${['workout','break'].map(type=>`<td class="${a&&s.type===type?'active-'+type:''}"><input type="text" class="time-input" inputmode="text" aria-label="Interval ${n} ${type} duration" data-index="${i}" data-type="${type}" value="${entry(r[type+'Sec'])}" ${locked()?'disabled':''}></td>`).join('')}</tr>`;}).join('');}
+function render(table=false){const s=current(),prep=s?.type==='prepare',phase=status==='complete'?'Complete':prep?'Prepare':s?.type==='break'?'Break':'Workout';const next=status==='complete'?null:segments[idx+1];const clock=status==='complete'?0:remaining;const rem=left();const color=phase==='Complete'?'var(--accent-2)':prep?'var(--warning)':phase==='Break'?'var(--accent)':'var(--success)';const ring=$('ringProgress');ring.style.stroke=color;ring.style.strokeDasharray=C;ring.style.strokeDashoffset=C*(status==='complete'?0:Math.max(0,Math.min(1,remaining/((s?.sec||1)*1000))));ring.classList.toggle('warning-pulse',cfg.pulse&&status==='running'&&cfg.beepCount>0&&clock>0&&clock<=cfg.beepCount*1000);
+ const tr=$('totalRingProgress');tr.style.strokeDasharray=C;tr.style.strokeDashoffset=C*(duration?rem/duration:0);$('phaseLabel').textContent=status==='complete'?'Session Complete':prep?'Get Ready':phase+' Interval';$('phaseBadge').textContent=phase;$('phaseBadge').style.color=color;$('roundBadge').textContent=`Interval ${s?.round|| (prep?1:plan.length)} / ${plan.length}`;$('mainClock').textContent=fmt(clock);$('subClock').textContent=s?(s.recovery?'Set recovery · ':cfg.sets>1&&s.set?'Set '+s.set+'/'+cfg.sets+' · ':'Target ')+fmt(s.sec*1000):'Finished';$('nextShort').textContent=next?fmt(next.sec*1000):'—';$('nextLine').textContent=next?next.type+' interval '+next.round:'Finish';$('totalClock').textContent=fmt(cfg.mode==='up'?actual:rem,cfg.mode==='up');$('totalModeLabel').textContent=cfg.mode==='up'?'Counting up':'Counting down';$('totalModeToggle').textContent=cfg.mode==='up'?'Count Up':'Count Down';$('totalModeToggle').setAttribute('aria-pressed',String(cfg.mode==='up'));for(const id of ['mainClock','totalClock'])$(id).classList.toggle('long',$(id).textContent.length>5);$('totalElapsedMetric').textContent=fmt(actual,true);$('totalRemainingMetric').textContent=fmt(rem);$('sessionLength').textContent='Session length '+fmt(duration);$('planSummary').textContent=`${plan.length} intervals · ${fmt(duration)} session`;$('startPauseBtn').textContent=status==='running'?'Pause':status==='paused'?'Resume':status==='complete'?'Restart':'Start';$('skipBtn').disabled=!locked();$('lockText').textContent=locked()?'Locked while active.':'Editable while stopped. Enter :20, seconds, mm:ss or hh:mm:ss.';for(const id of ['addRoundBtn','removeRoundBtn','duplicateLastBtn','clearPlanBtn','loadWorkout','saveWorkout','library','prep','finalBreak','importBtn','deleteWorkout','sets','recovery'])$(id).disabled=locked();$('removeRoundBtn').disabled=locked()||plan.length===1;$('addRoundBtn').disabled=$('duplicateLastBtn').disabled=locked()||plan.length>=200;const li=ordered().findIndex(w=>w.id===selected);$('moveUp').disabled=locked()||li<=0;$('moveDown').disabled=locked()||li>=ordered().length-1;if(table)drawTable();}
+function audioReady(){try{const A=window.AudioContext||window.webkitAudioContext;if(A&&!audio)audio=new A();if(audio?.state==='suspended')audio.resume().catch(()=>{});}catch{}}
+function tone(freq,len,delay=0){if(!cfg.soundAlerts||!audio||audio.state!=='running')return;try{const t=audio.currentTime+delay,o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+len+.01);}catch{}}
+function cue(type){if(cfg.voice&&type!=='count'&&'speechSynthesis' in window){try{const msg=type==='complete'?'Session complete':type==='prepare'?'Get ready':current()?.recovery?'Set recovery':type==='break'?'Break':current()?.round===plan.length?'Final round of set':'Workout';window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(msg);u.rate=1.05;window.speechSynthesis.speak(u);}catch{}}if(type==='complete'){tone(784,.18);tone(1047,.18,.23);tone(1319,.35,.46);}else if(type==='workout'){tone(1047,.24);}else if(type==='break'){tone(523,.25);}else if(type==='count'){tone(880,.10);}else tone(660,.15);if(cfg.vibrationAlerts&&navigator.vibrate)navigator.vibrate(type==='complete'?[100,80,100]:type==='count'?35:90);}
+function countdown(){const s=Math.ceil(remaining/1000);if(s>0&&s<=cfg.beepCount&&s!==lastBeep){lastBeep=s;cue('count');}}
+function nextPhase(){idx++;lastBeep=null;if(idx>=segments.length){status='complete';remaining=0;clearInterval(intervalId);intervalId=null;releaseWake();return;}remaining=current().sec*1000;}
+// Consume wall-clock time across every crossed segment. Preparation and skipped time do not count as actual workout time.
+function consume(delta){let changed=false;while(delta>0&&status==='running'&&current()){const used=Math.min(delta,remaining);if(current().type!=='prepare')actual+=used;remaining-=used;delta-=used;if(remaining<=.00001){nextPhase();changed=true;}}return changed;}
+function tick(){if(status!=='running')return;const now=performance.now(),delta=Math.max(0,now-last);last=now;const changed=consume(delta);if(changed){cue(status==='complete'?'complete':current().type);$('announce').textContent=status==='complete'?'Session complete':current().type+' interval '+current().round;}if(status==='running')countdown();render(changed);}
+function start(){audioReady();if(status==='complete')reset();if(status==='idle'){persist();if(cfg.prep>0){segments.unshift({type:'prepare',round:0,sec:cfg.prep});remaining=cfg.prep*1000;}cue(current().type);}status='running';last=performance.now();clearInterval(intervalId);intervalId=setInterval(tick,80);requestWake();countdown();render(true);}
+function pause(){tick();if(status==='complete')return;status='paused';clearInterval(intervalId);intervalId=null;releaseWake();render(true);}
+function skip(){if(!locked())return;if(status==='running')tick();if(!locked())return;nextPhase();cue(status==='complete'?'complete':current().type);last=performance.now();render(true);}
+function requestReset(){if(locked()&&cfg.confirmReset&&!confirm('Reset the active workout?'))return;reset();}
+async function requestWake(){if(!cfg.wake||status!=='running'||document.visibilityState!=='visible'||wakeLock||wakePending)return;if(!navigator.wakeLock){$('wakeStatus').textContent='Wake lock unavailable in this browser.';return;}wakePending=true;try{const lock=await navigator.wakeLock.request('screen');if(status!=='running'||!cfg.wake){await lock.release();return;}wakeLock=lock;$('wakeStatus').textContent='Screen wake lock active.';lock.addEventListener('release',()=>{if(wakeLock===lock){wakeLock=null;$('wakeStatus').textContent='Screen wake lock released.';}});}catch{$('wakeStatus').textContent='Wake lock not available in this context.';}finally{wakePending=false;}}
+function releaseWake(){if(wakeLock){const l=wakeLock;wakeLock=null;l.release().catch(()=>{});}$('wakeStatus').textContent='Wake lock is requested during workouts when supported.';}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&status==='running'){tick();requestWake();}});
+$('startPauseBtn').onclick=()=>status==='running'?pause():start();$('skipBtn').onclick=skip;$('resetBtn').onclick=requestReset;
+$('totalModeToggle').onclick=()=>{cfg.mode=cfg.mode==='up'?'down':'up';persist();render();};$('themeToggle').onclick=()=>{cfg.theme=cfg.theme==='dark'?'light':'dark';settingsUI();persist();};
+$('settingsBtn').onclick=()=>{$('settingsDialog').showModal();};$('closeSettings').onclick=()=>$('settingsDialog').close();
+for(const k of ['prep','beepCount','soundAlerts','vibrationAlerts','wake','pulse','finalBreak','confirmReset','voice','sets','recovery'])$(k).onchange=()=>{cfg[k]=k==='sets'?Math.max(1,bound($(k).value,20)):k==='recovery'?bound($(k).value,3600):['prep','beepCount'].includes(k)?Number($(k).value):$(k).checked;if(k==='sets'||k==='recovery')$(k).value=cfg[k];if(k==='wake'){if(cfg.wake)requestWake();else releaseWake();}if(['finalBreak','sets','recovery'].includes(k))reset();persist();render();};
+$('fullBtn').onclick=async()=>{immersive=!immersive;$('app').classList.toggle('workout-mode',immersive);$('fullBtn').textContent=immersive?'↙':'⛶';$('fullBtn').title=immersive?'Exit workout mode':'Full-screen workout mode';$('fullBtn').setAttribute('aria-label',$('fullBtn').title);try{if(immersive&&!document.fullscreenElement)await document.documentElement.requestFullscreen?.();else if(!immersive&&document.fullscreenElement)await document.exitFullscreen?.();}catch{}};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&immersive){immersive=false;$('app').classList.remove('workout-mode');$('fullBtn').textContent='⛶';$('fullBtn').title='Full-screen workout mode';$('fullBtn').setAttribute('aria-label',$('fullBtn').title);}});
+$('roundBody').onchange=e=>{if(!e.target.matches('[data-index]')||locked())return;const i=Number(e.target.dataset.index),k=e.target.dataset.type+'Sec',old=plan[i][k];try{plan[i][k]=parse(e.target.value);if(!plan.some(r=>r.workoutSec))throw Error('At least one workout must have a positive duration.');changePlan();}catch(err){plan[i][k]=old;e.target.value=entry(old);alert(err.message);}};$('roundBody').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
+$('addRoundBtn').onclick=()=>{if(!locked()&&plan.length<200){plan.push({workoutSec:20,breakSec:10});changePlan();}};$('duplicateLastBtn').onclick=()=>{if(!locked()&&plan.length<200){plan.push(clone(plan.at(-1)));changePlan();}};$('removeRoundBtn').onclick=()=>{if(!locked()&&plan.length>1){const old=plan.pop();if(!plan.some(r=>r.workoutSec)){plan.push(old);alert('Keep at least one workout.');return;}changePlan();}};$('clearPlanBtn').onclick=()=>{if(!locked()&&confirm('Restore the default 20/10 round plan?')){plan=planOf(8,20,10);cfg.finalBreak=true;settingsUI();changePlan();}};
+$('moveUp').onclick=()=>move(-1);$('moveDown').onclick=()=>move(1);$('library').onchange=()=>{selected=$('library').value;list();};$('loadWorkout').onclick=()=>{if(locked())return;const w=[...builtins,...library].find(v=>v.id===selected);if(w){plan=clone(w.plan);cfg.finalBreak=w.finalBreak;cfg.sets=w.sets||1;cfg.recovery=w.recovery??60;lastUsed=w.id;settingsUI();changePlan();}};
+$('saveWorkout').onclick=()=>{if(locked())return;const name=prompt('Save workout as:',library.find(v=>v.id===selected)?.name||'');if(!name?.trim())return;const clean=name.trim().slice(0,100);let w=library.find(v=>v.name.toLowerCase()===clean.toLowerCase());if(w&&!confirm('Replace saved workout '+w.name+'?'))return;if(!w){w={id:'custom-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),name:clean};library.push(w);}w.plan=clone(plan);w.finalBreak=cfg.finalBreak;w.sets=cfg.sets;w.recovery=cfg.recovery;selected=lastUsed=w.id;list();persist();};
+$('deleteWorkout').onclick=()=>{if(locked())return;const w=library.find(v=>v.id===selected);if(!w){alert('Select a custom workout in the library first. Built-in workouts cannot be deleted.');return;}if(confirm('Delete '+w.name+'?')){library=library.filter(v=>v.id!==w.id);selected='airbike';if(lastUsed===w.id)lastUsed='airbike';list();persist();}};
+$('exportBtn').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='hiit-workouts.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};$('importBtn').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{if(locked())return;const f=e.target.files[0];if(!f)return;try{if(f.size>2000000)throw Error('Backup is too large');const x=JSON.parse(await f.text());if(!confirm('Replace this device’s saved workouts, plan and settings with the backup?'))return;restore(x);settingsUI();changePlan();}catch(err){alert('Import failed: '+err.message);}finally{e.target.value='';}};
+document.addEventListener('keydown',e=>{if(e.target.closest('input,button,select,textarea,dialog')||$('settingsDialog').open)return;if(e.code==='Space'){e.preventDefault();status==='running'?pause():start();}if(e.key.toLowerCase()==='r')requestReset();if(e.key.toLowerCase()==='s')skip();});
+settingsUI();reset();
+
+</script>
+<script>
+'use strict';
+// Cloud sync is optional. All timer functions remain available offline.
+const cloudURL='https://dddexhvfznujswnptmha.supabase.co', cloudKey='sb_publishable_uupAyjhotytiMUNNczobaw_PpRtsOx6';
+let session=null, revision=null, baseline=null, busy=false, pending=false, debounce=null, conflictPaused=false;
+const message=t=>$('cloudStatus').textContent=t;
+const stable=()=>JSON.stringify({...snapshot(),selected:lastUsed});
+function authUI(){ $('cloudSignIn').disabled=!!session; $('cloudSignUp').disabled=!!session; $('cloudSignOut').disabled=!session; $('cloudSync').disabled=!session; $('cloudPassword').value=''; }
+async function request(path,method='GET',body,token,prefer){const headers={apikey:cloudKey,'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;if(prefer)headers.Prefer=prefer;const r=await fetch(cloudURL+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})});const raw=await r.text();let data;try{data=JSON.parse(raw)}catch{data=raw}if(!r.ok)throw Error(data?.msg||data?.message||data?.error_description||'Request failed ('+r.status+')');return data;}
+function storeSession(s){session=s;try{if(s)localStorage.setItem('hiitCloudSession',JSON.stringify(s));else localStorage.removeItem('hiitCloudSession')}catch{}authUI();}
+async function token(){if(!session)throw Error('Sign in first');if(session.expires_at*1000>Date.now()+60000)return session.access_token;const s=await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:session.refresh_token});storeSession(s);return s.access_token;}
+async function rows(){const t=await token();return request('/rest/v1/hiit_user_state?user_id=eq.'+encodeURIComponent(session.user.id)+'&select=state,revision','GET',undefined,t);}
+function accept(row){restore(row.state);settingsUI();reset();localStorage.setItem(KEY,JSON.stringify(snapshot()));revision=row.revision;baseline=stable();pending=false;}
+async function push(local,expected){const t=await token(),id=session.user.id;let result;if(expected===null){result=await request('/rest/v1/hiit_user_state','POST',{user_id:id,state:JSON.parse(local),revision:1},t,'return=representation');}else{result=await request('/rest/v1/hiit_user_state?user_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+expected,'PATCH',{state:JSON.parse(local),revision:expected+1,updated_at:new Date().toISOString()},t,'return=representation');}if(!result?.length)throw Error('Another device saved first. Sync again to resolve.');revision=result[0].revision;baseline=local;pending=stable()!==local;}
+async function synchronize(){if(!session||busy||locked()||conflictPaused||!navigator.onLine)return;busy=true;try{const remote=(await rows())[0];if(locked())return;const local=stable();if(!remote){if(!confirm('No cloud workout library exists for this account. Upload the current device’s workouts and settings?')){conflictPaused=true;message('Cloud not initialized. Use Sync now when ready.');return;}await push(local,null);}else if(revision===null){if(JSON.stringify(remote.state)===local){revision=remote.revision;baseline=local;pending=false;}else{const useCloud=confirm('A cloud library exists. OK = load cloud workouts; Cancel = keep this device unchanged for now.');if(useCloud)accept(remote);else{conflictPaused=true;message('Sync paused to protect both libraries. Export a backup before resolving.');return;}}}else if(remote.revision!==revision){if(local!==baseline){if(!confirm('Both devices changed. OK = load cloud version (local backup recommended); Cancel = keep local changes and pause sync.')){conflictPaused=true;message('Conflict: local edits preserved; cloud unchanged.');return;}if(!confirm('Replace local edits with the cloud version?')){conflictPaused=true;return;}}accept(remote);}else if(local!==baseline){await push(local,revision);}message('Signed in · synced '+new Date().toLocaleTimeString());}catch(e){message('Sync unavailable: '+e.message+' · local workouts retained');}finally{busy=false;}}
+function queueCloud(){pending=true;clearTimeout(debounce);if(session)debounce=setTimeout(synchronize,900);}
+async function credentials(signup){if(busy||locked())return;busy=true;try{const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value;if(!email||password.length<8)throw Error('Enter email and a password of at least 8 characters.');const s=await request(signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password','POST',{email,password});if(!s.access_token){message('Check your email for confirmation, then sign in here.');return;}storeSession(s);revision=null;baseline=null;conflictPaused=false;message('Signed in. Connecting library…');}catch(e){message(e.message);}finally{busy=false;$('cloudPassword').value='';}if(session)await synchronize();}
+$('cloudSignIn').onclick=()=>credentials(false);$('cloudSignUp').onclick=()=>credentials(true);$('cloudSync').onclick=()=>{conflictPaused=false;synchronize();};$('cloudSignOut').onclick=async()=>{if(busy||locked())return;busy=true;try{if(session)await request('/auth/v1/logout','POST',undefined,await token());}catch{}finally{storeSession(null);revision=null;baseline=null;busy=false;message('Signed out. Local workouts remain on this device.');}};
+try{session=JSON.parse(localStorage.getItem('hiitCloudSession')||'null')}catch{}authUI();if(session){$('cloudEmail').value=session.user?.email||'';message('Signed in · checking cloud');synchronize();}else message('Local mode · sign in to synchronize');
+window.addEventListener('online',synchronize);window.addEventListener('focus',synchronize);setInterval(()=>{if(session&&document.visibilityState==='visible')synchronize()},30000);
+
+if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body>
+</html>
