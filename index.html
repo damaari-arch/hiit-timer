@@ -511,6 +511,8 @@
 
   .library-row select{min-width:100px;max-width:100%;font-size:14px}.library-row .icon-btn{flex-shrink:0}dialog input[type=number]{width:85px;background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:16px}@media(max-width:600px){.library-row select{flex-basis:calc(100% - 180px);font-size:16px}.library-row .icon-btn{width:38px;height:40px}.action-stack .btn{min-height:46px}.time-input{min-height:38px}}
 [hidden]{display:none!important} #passwordEditor{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0} #passwordEditor label{display:flex;gap:8px;align-items:center;justify-content:space-between}
+
+#appsMenu{font-size:13px;min-width:48px;font-weight:700}.fitness-apps-link{display:block;text-align:center;text-decoration:none;margin:12px 0;color:var(--text)}.fitness-current{padding:10px 0;color:var(--muted)}@media(max-width:600px){.header-tools #appsMenu{font-size:12px;min-width:39px;padding:4px}.topbar h1{font-size:23px}.header-tools{flex-wrap:wrap;justify-content:flex-end}}
 </style>
 </head>
 <body>
@@ -520,7 +522,7 @@
       <div class="brand">
         <h1>HIIT Timer</h1><button id="updateApp" class="btn" type="button" hidden>Update available · reload</button>
       </div>
-      <div class="header-tools"><button class="theme-toggle" id="fullBtn" title="Full-screen workout mode" aria-label="Full-screen workout mode">⛶</button><button class="theme-toggle" id="settingsBtn" title="Settings" aria-label="Settings">⚙</button><button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle theme">Light mode</button></div>
+      <div class="header-tools"><button class="theme-toggle" id="appsMenu" type="button" aria-label="Fitness apps">Apps</button><button class="theme-toggle" id="fullBtn" title="Full-screen workout mode" aria-label="Full-screen workout mode">⛶</button><button class="theme-toggle" id="settingsBtn" title="Settings" aria-label="Settings">⚙</button><button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle theme">Light mode</button></div>
     </div>
 
     <section class="timer-stage">
@@ -600,7 +602,7 @@
       <div class="locked-note" id="lockText">Editable while stopped. Enter :20, seconds, mm:ss, or hh:mm:ss.</div>
       </section>
     </section>
-    <dialog id="settingsDialog"><div class="dialog-head"><h2>Workout Settings</h2><button class="icon-btn" id="closeSettings" aria-label="Close settings">×</button></div>
+    <dialog id="fitnessAppsDialog"><div class="dialog-head"><h2>Fitness apps</h2><button class="icon-btn" id="closeFitnessApps" type="button" aria-label="Close apps menu">×</button></div><div class="fitness-current" aria-current="page">HIIT Timer · Current app</div><a class="btn fitness-apps-link" id="goWodTrainer" href="https://damaari-arch.github.io/wod-trainer/">WOD Trainer</a></dialog><dialog id="settingsDialog"><div class="dialog-head"><h2>Workout Settings</h2><button class="icon-btn" id="closeSettings" aria-label="Close settings">×</button></div>
       <label>Preparation countdown <select id="prep"><option value="0">Off</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option></select></label>
       <label>Countdown beeps <select id="beepCount"><option value="0">Off</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
       <label>Voice announcements <input id="voice" type="checkbox"></label><label>Repeat sets <input id="sets" type="number" min="1" max="20" value="1"></label><label>Recovery between sets (seconds) <input id="recovery" type="number" min="0" max="3600" value="60"></label><label>Sound <input id="soundAlerts" type="checkbox"></label><label>Vibrate (supported devices) <input id="vibrationAlerts" type="checkbox"></label>
@@ -706,6 +708,7 @@ authUI();initializeAuth();
 $('settingsDialog').addEventListener('close',()=>{if(!busy){for(const id of ['cloudPassword','confirmSignup','currentPassword','newPassword','confirmNewPassword'])$(id).value='';if(recovery){recovery=null;clearPasswordEditor();authUI();message('Recovery canceled. Request a new link if needed.');}}});
 window.addEventListener('online',synchronize);window.addEventListener('focus',synchronize);setInterval(()=>{if(session&&document.visibilityState==='visible')synchronize()},30000);
 
+$('appsMenu').onclick=()=>{$('fitnessAppsDialog').showModal()};$('closeFitnessApps').onclick=()=>{$('fitnessAppsDialog').close()};$('goWodTrainer').onclick=e=>{if(locked()||busy||recovery){e.preventDefault();alert('Finish or reset the workout, sync or password recovery before switching apps.');return;}persist();};
 const updateButton=$('updateApp');let waitingWorker=null,refreshForUpdate=false;
 function showUpdate(worker){if(!worker||!navigator.serviceWorker.controller)return;waitingWorker=worker;updateButton.hidden=false;}
 updateButton.onclick=()=>{if(locked()||busy||recovery){alert('Finish the workout, synchronization or password recovery before updating.');return;}if(!waitingWorker)return;if(!confirm('Reload to install the update? Your saved workouts will remain on this device.'))return;persist();refreshForUpdate=true;waitingWorker.postMessage({type:'SKIP_WAITING'});};
